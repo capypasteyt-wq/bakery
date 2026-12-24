@@ -1,9 +1,4 @@
 /*
-  Security headers for static hosting (Cloudflare Pages, Netlify, etc.)
-  Enforces HTTPS, blocks framing, locks down MIME sniffing, referrer,
-  permissions, and a strict CSP with no 'unsafe-inline'.
-*/
-/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
