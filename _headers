@@ -1,0 +1,12 @@
+/*
+  Security headers for static hosting (Cloudflare Pages, Netlify, etc.)
+  Enforces HTTPS, blocks framing, locks down MIME sniffing, referrer,
+  permissions, and a strict CSP with no 'unsafe-inline'.
+*/
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests
