@@ -137,15 +137,70 @@ window.addEventListener('unhandledrejection', function () {
   if (!store.get('cc-notice')) notice.hidden = false;
   $('#noticeOk').onclick = () => { notice.hidden = true; store.set('cc-notice', '1'); };
 
-  const navDrop = $('#navDrop'), navLinks = $$('#navLinks a');
+  const navEl = $('#navLinks'), navDrop = $('#navDrop'), navLinks = $$('#navLinks a');
   function moveDrop(a) {
-    if (!a || !navDrop || innerWidth <= 860) return;
-    navLinks.forEach(x => x.classList.toggle('active', x === a));
+    if (!a || !navDrop) return;
+    navLinks.forEach(x => {
+      const isActive = x === a;
+      x.classList.toggle('active', isActive);
+      if (isActive) x.setAttribute('aria-current', 'page');
+      else x.removeAttribute('aria-current');
+    });
+    if (innerWidth <= 860) return;
     navDrop.style.width = a.offsetWidth + 'px';
     navDrop.style.transform = 'translateX(' + a.offsetLeft + 'px)';
     navDrop.style.opacity = '1';
   }
-  navLinks.forEach(a => a.addEventListener('click', () => moveDrop(a)));
+  function playNavFx(a) {
+    if (reduce || !a) return;
+    const ico = a.querySelector('.nv-ico');
+    const fx = a.dataset.fx;
+    if (!ico || !fx) return;
+    ico.removeAttribute('data-play');
+    void ico.offsetWidth;
+    ico.setAttribute('data-play', fx);
+  }
+  function spawnRipple(x, y) {
+    if (reduce || !navEl || innerWidth <= 860) return;
+    const r = document.createElement('span');
+    r.className = 'nav-ripple';
+    r.style.left = x + 'px';
+    r.style.top = y + 'px';
+    navEl.appendChild(r);
+    setTimeout(() => r.remove(), 640);
+  }
+  if (navEl) {
+    navEl.addEventListener('pointermove', e => {
+      if (reduce || e.pointerType !== 'mouse' || innerWidth <= 860) return;
+      const rect = navEl.getBoundingClientRect();
+      navEl.style.setProperty('--mx', (e.clientX - rect.left).toFixed(1) + 'px');
+      navEl.style.setProperty('--my', (e.clientY - rect.top).toFixed(1) + 'px');
+    }, { passive: true });
+    navEl.addEventListener('pointerdown', e => {
+      const rect = navEl.getBoundingClientRect();
+      spawnRipple(e.clientX - rect.left, e.clientY - rect.top);
+    });
+    navEl.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const idx = navLinks.indexOf(document.activeElement);
+      if (idx === -1) return;
+      e.preventDefault();
+      const next = navLinks[(idx + (e.key === 'ArrowRight' ? 1 : -1) + navLinks.length) % navLinks.length];
+      moveDrop(next);
+      playNavFx(next);
+      next.focus();
+    });
+  }
+  navLinks.forEach(a => a.addEventListener('click', () => {
+    moveDrop(a);
+    playNavFx(a);
+  }));
+  addEventListener('resize', () => {
+    const active = navLinks.find(x => x.classList.contains('active')) || navLinks[0];
+    if (active) moveDrop(active);
+  });
+  const initialActive = navLinks.find(x => x.classList.contains('active')) || navLinks[0];
+  if (initialActive) requestAnimationFrame(() => moveDrop(initialActive));
 
   const hasIntersectionObserver = typeof window.IntersectionObserver === 'function';
   const revEls = $$('.reveal');
@@ -394,25 +449,46 @@ window.addEventListener('unhandledrejection', function () {
   }
   $$('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b)));
 
+  // Muted layered gradient wave (lightweight vanilla adaptation of gradient-wave.tsx)
   const cv = $('#heroCanvas');
   if (cv && !reduce) {
     const ctx = cv.getContext('2d');
     let visible = true, raf = 0, t = 0;
     function resize() { cv.width = Math.max(2, cv.offsetWidth); cv.height = Math.max(2, cv.offsetHeight); }
+    function drawWave(yBase, amp, freq, phase, color) {
+      const w = cv.width, h = cv.height;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 18) {
+        const y = yBase
+          + Math.sin(x * freq + phase) * amp
+          + Math.cos(x * freq * 0.55 - phase * 0.7) * (amp * 0.45);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
     function draw() {
       if (!ctx) return;
       const w = cv.width, h = cv.height;
       ctx.clearRect(0, 0, w, h);
       const dark = root.dataset.theme === 'dark';
-      const g1 = ctx.createRadialGradient(w * 0.2 + Math.sin(t) * 40, h * 0.35, 20, w * 0.2, h * 0.35, w * 0.5);
-      g1.addColorStop(0, dark ? 'rgba(168,190,161,0.16)' : 'rgba(143,168,137,0.22)');
-      g1.addColorStop(1, 'transparent');
-      const g2 = ctx.createRadialGradient(w * 0.8 + Math.cos(t * 0.8) * 45, h * 0.65, 20, w * 0.8, h * 0.65, w * 0.48);
-      g2.addColorStop(0, dark ? 'rgba(143,168,137,0.12)' : 'rgba(197,211,191,0.18)');
-      g2.addColorStop(1, 'transparent');
-      ctx.fillStyle = g1; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
-      t += 0.008;
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      if (dark) {
+        g.addColorStop(0, 'rgba(143,168,137,0.18)');
+        g.addColorStop(0.5, 'rgba(212,200,186,0.10)');
+        g.addColorStop(1, 'rgba(90,114,84,0.20)');
+      } else {
+        g.addColorStop(0, 'rgba(143,168,137,0.24)');
+        g.addColorStop(0.5, 'rgba(253,251,247,0.34)');
+        g.addColorStop(1, 'rgba(197,211,191,0.26)');
+      }
+      drawWave(h * 0.52, 28, 0.0042, t, g);
+      drawWave(h * 0.66, 22, 0.0056, -t * 0.8 + 1.4, dark ? 'rgba(168,190,161,0.12)' : 'rgba(143,168,137,0.16)');
+      drawWave(h * 0.80, 16, 0.0068, t * 1.15 + 2.8, dark ? 'rgba(253,251,247,0.06)' : 'rgba(255,254,250,0.38)');
+      t += 0.012;
       raf = visible ? requestAnimationFrame(draw) : 0;
     }
     if (hasIntersectionObserver) {
@@ -425,6 +501,32 @@ window.addEventListener('unhandledrejection', function () {
     resize();
     draw();
   }
+
+  // Live Open / Closed status in Indian Standard Time (daily 06:30 – 22:00)
+  function updateOpenStatus() {
+    const statusEl = $('#openStatus'), dotEl = $('#openDot');
+    if (!statusEl) return;
+    try {
+      const parts = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(new Date());
+      const hh = Number(parts.find(p => p.type === 'hour').value);
+      const mm = Number(parts.find(p => p.type === 'minute').value);
+      const mins = (hh === 24 ? 0 : hh) * 60 + mm;
+      const isOpen = mins >= 390 && mins < 1320;
+      statusEl.textContent = isOpen
+        ? 'Open now (IST) · Baked fresh at 06:30 · Closes 10:00 PM'
+        : 'Closed now (IST) · Opens daily at 6:30 AM';
+      if (dotEl) dotEl.classList.toggle('closed', !isOpen);
+    } catch (e) {
+      statusEl.textContent = 'Baked fresh at 06:30 · Until sold out';
+    }
+  }
+  updateOpenStatus();
+  setInterval(updateOpenStatus, 60000);
 
   // Single-page navigation: anchor scrolling with active-section indicator
   const navSections = ['home', 'shop', 'reviews', 'faq', 'hours'].map(id => document.getElementById(id)).filter(Boolean);
@@ -455,9 +557,10 @@ window.addEventListener('unhandledrejection', function () {
     if (target) setTimeout(() => target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 80);
   }
 
-  // Enquiry form: trims/validates fields and opens user's email app (fixed newline escaping)
+  // Enquiry form: trims/validates fields, shows accessible status, and opens user's email app
   const enquiry = $('#enquiryForm');
   if (enquiry) {
+    const enqStatus = $('#enquiryStatus');
     enquiry.addEventListener('submit', e => {
       e.preventDefault();
       const f = new FormData(enquiry);
@@ -466,7 +569,19 @@ window.addEventListener('unhandledrejection', function () {
       const date = String(f.get('date') || '').trim().slice(0, 20);
       const time = String(f.get('time') || '').trim().slice(0, 20);
       const message = String(f.get('message') || '').trim().slice(0, 1000);
-      if (!name || !email || !message) return;
+      if (!name || !email || !message) {
+        if (enqStatus) {
+          enqStatus.className = 'status bad';
+          enqStatus.textContent = 'Please fill in your name, email address, and enquiry message.';
+          enqStatus.hidden = false;
+        }
+        return;
+      }
+      if (enqStatus) {
+        enqStatus.className = 'status good';
+        enqStatus.textContent = 'Opening your email app with your enquiry prepared.';
+        enqStatus.hidden = false;
+      }
       const subject = encodeURIComponent('Crumb & Co. enquiry \u2014 ' + (date || 'Visit enquiry'));
       const body = encodeURIComponent(
         'Name: ' + name +
